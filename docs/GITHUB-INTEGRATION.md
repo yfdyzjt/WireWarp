@@ -1,3 +1,7 @@
+# Integrating V4.3.0 into upstream
+
+Create a separate `release/v4.3` branch from the approved V4.2 revision, inspect the diff against the real checkout, and preserve history and existing tags. Do not merge the old RC3 experimental architecture. Complete the remaining checkout smoke and review in RELEASE-CHECKLIST.md before tagging `v4.3.0`. Retain all applicable notices, generic generated-source placeholder and both contributors; exclude private material. No GitHub actions have been performed. The older V4.2 procedure below is historical only.
+
 # Integrating V4.2 into upstream
 
 This source archive uses a consolidated root layout (`WireWarp/`, `macha/`, sibling test projects). It is not an automatically generated merge against the current upstream Git checkout. Preserve the original repository and its history. The older `src/` layout and any reference or shared implementations require explicit review with the maintainer; do not blindly delete them or leave ambiguous duplicate active builds.

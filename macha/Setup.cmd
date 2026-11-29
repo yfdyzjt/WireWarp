@@ -9,7 +9,7 @@ if not "%~1"=="" if not defined NOPAUSE goto usage
 pushd "%~dp0" || goto finish
 where python >nul 2>&1 || goto missing
  echo Open a LOCAL backup world in Terraria and wait for the backend connection.
- echo Setup builds V4.1 for the selected export, then connects. No benchmarks are run.
+ echo Setup detects the active world and builds one V4.1 backend, including supported JunctionGate modules.
 if defined NOPAUSE (
     python tools\quickstart.py --unattended
 ) else (
@@ -24,7 +24,7 @@ popd
 goto finish
 :usage
 echo Usage: Setup.cmd [/nopause]
-echo Unattended setup requires WWORLD or exactly one discovered export pair.
+echo Unattended setup uses the active world, WWORLD or exactly one discovered export pair.
 set "RC=2"
 :finish
 if not defined NOPAUSE pause

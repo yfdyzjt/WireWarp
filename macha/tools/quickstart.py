@@ -66,7 +66,7 @@ def select_world(roots, explicit=None, unattended=False, ask=input):
         else:
             print('Choose a listed number, P, or Q.')
 
-def build_and_launch(root, prefix, env, run=subprocess.run):
+def build_and_launch(root, prefix, env, run=subprocess.run, ready=None):
     child_env = dict(env, WWORLD=str(prefix))
     # The command is fixed; the selected path is passed as an environment value, not shell source.
     result = run([env.get('COMSPEC', 'cmd.exe'), '/d', '/c', 'BuildV42.cmd v4.1 /nopause'], cwd=root, env=child_env)
@@ -77,16 +77,51 @@ def build_and_launch(root, prefix, env, run=subprocess.run):
     if not exe.is_file():
         print('ERROR: Build reported success but macha.exe is missing.', flush=True)
         return 1
-    print('Connecting to Terraria. Confirm backend execution: v4.1 and matching graph hashes.', flush=True)
+    if ready is not None and not ready():
+        print('World changed during build; no backend launched.',flush=True)
+        return 1
+    print('Connecting to Terraria. Confirm backend mode and matching graph hashes.', flush=True)
     return run([str(exe), 'serve'], cwd=root, env=child_env).returncode
+
+def launch_active(root, ticket, env, reuse=False, run=subprocess.run, discover=None, find_zig=shutil.which):
+    from junction_setup import active_tickets,prepare,still_waiting
+    discover = discover if discover is not None else active_tickets
+    if hasattr(sys.stdout,"reconfigure"):sys.stdout.reconfigure(errors="backslashreplace")
+    print("Active world:",ticket["world"],flush=True)
+    if ticket["state"]=="native":
+        print("Native wiring only:",ticket["reason"],flush=True);return 1
+    if ticket["state"]=="connected":
+        print("WireWarp already connected.",flush=True);return 0
+    if ticket["state"]=="preparing":
+        print("World export still preparing. Wait for backend open, then retry.",flush=True);return 1
+    prefix=prepare(ticket,discover)
+    if "%" in str(prefix):raise ValueError("Percent signs in export paths are unsupported by the CMD builder.")
+    if reuse and ticket.get("kind","junction")=="ordinary":
+        exe=root/'zig-out/bin/macha.exe'
+        if not exe.is_file():raise ValueError('No compiled backend. Open a local world and run Setup.cmd first.')
+        if not still_waiting(ticket,discover):raise ValueError('World changed before launch.')
+        print('Connecting to Terraria using existing backend. Confirm mode and matching graph hashes.',flush=True)
+        return run([str(exe),'serve'],cwd=root,env=dict(env,WWORLD=str(prefix))).returncode
+    if not find_zig("zig"):raise ValueError("Zig 0.16.0 is required on PATH.")
+    return build_and_launch(root,prefix,env,run,ready=lambda:still_waiting(ticket,discover))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--unattended', action='store_true', help='Use WWORLD or the sole discovered pair; never prompt.')
+    parser.add_argument('--reuse', action='store_true', help='Reuse the ordinary backend; prepare/build when JunctionGate state is present.')
+    parser.add_argument('--unattended', action='store_true', help='Use the active world, WWORLD or the sole discovered pair; never prompt.')
     args = parser.parse_args()
     base = Path(os.environ.get('USERPROFILE', str(Path.home()))) / 'Documents' / 'My Games' / 'Terraria'
     roots = [base / name / 'Worlds' for name in ('tModLoader', 'tModLoader-dev')]
     try:
+        if hasattr(sys.stdout,"reconfigure"):sys.stdout.reconfigure(errors="backslashreplace")
+        from junction_setup import active_tickets,select_ticket
+        ticket=select_ticket(active_tickets(),os.environ.get("WWORLD"))
+        if ticket is not None:
+            return launch_active(ROOT,ticket,os.environ,reuse=args.reuse)
+        if args.reuse:
+            exe=ROOT/'zig-out/bin/macha.exe'
+            if not exe.is_file():raise ValueError('No compiled backend. Open a local world and run Setup.cmd first.')
+            return subprocess.run([str(exe),'serve'],cwd=ROOT).returncode
         prefix = select_world(roots, os.environ.get('WWORLD'), args.unattended)
         if prefix is None:
             print('Cancelled. No build or launch performed.')

@@ -95,7 +95,7 @@ internal static class BenchmarkSession
         long allocated = GC.GetTotalAllocatedBytes(false)-_allocated;
         var draw = Summarize(Draws); var update = Summarize(Updates);
         var profile = FrontendDiagnostics.Snapshot();
-        var report = new { schema = 2, version = "4.2", frontend = _mode, clock_label = _label,
+        var report = new { schema = 2, version = "4.3", frontend = _mode, clock_label = _label,
             campfire_at_start = _campfire, graph_sha256 = _graph,
             backend_mode = _backend, requested_seconds = _seconds, elapsed_seconds = elapsed, device_profiling = _devices,
             draw_callback_kind = "PostDrawInterface (UI-visible proxy; not GPU presentation)",

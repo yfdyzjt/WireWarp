@@ -19,11 +19,13 @@ internal sealed class WireWarp : Mod
     public override void Unload()
     {
         On_Wiring.HitSwitch -= OnHitSwitch;
+        JunctionGateStartup.End();
         Runtime.DiagnosticSink = null;
     }
 
     private static void OnHitSwitch(On_Wiring.orig_HitSwitch orig, int i, int j)
     {
+        if (JunctionGateStartup.Hit(orig,i,j)) return;
         try
         {
             if (Runtime.TraceEnabled)
@@ -46,7 +48,7 @@ internal sealed class WireWarpSystem : ModSystem
         CampfireMode.ResetWorld();
         try
         {
-            Runtime.Startup();
+            if (!JunctionGateStartup.TryStart()) JunctionGateStartup.StartOrdinary();
         }
         catch (Exception e)
         {
@@ -76,6 +78,8 @@ internal sealed class WireWarpSystem : ModSystem
         catch (Exception e)
         {
             ModContent.GetInstance<WireWarp>().Logger.Error($"WireWarp tick failed: {e}");
+            if (JunctionGateStartup.Targeted) JunctionGateStartup.Fail(e.Message);
+            else JunctionGateStartup.OrdinaryFault();
         }
     }
 
@@ -89,7 +93,8 @@ internal sealed class WireWarpSystem : ModSystem
     {
         try
         {
-            Runtime.Shutdown();
+            if (JunctionGateStartup.Targeted) JunctionGateStartup.End();
+            else JunctionGateStartup.StopOrdinary();
         }
         catch (Exception e)
         {

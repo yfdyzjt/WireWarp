@@ -59,12 +59,35 @@ public static class Runtime
 
     public static void Stop()
     {
+        if (MixedBeforeTick != null) throw new InvalidOperationException("JunctionGate session: close and reload the world for this operation.");
         FrontendDiagnostics.CancelBenchmark("Stop");
         if (!_isOpen) throw new Exception("Frontend not open.");
         else _isRun = false;
     }
 
-    public static void Startup()
+    // Installed only for the explicit mixed lifecycle. Ordinary static frames
+    // do not traverse guard data or change the established async pipeline.
+    internal static Action? MixedBeforeTick, MixedAfterApply;
+    internal static Action<IReadOnlyList<(int portId,int count)>>? MixedBeforeApply;
+    internal static Action<IReadOnlyList<int>>? MixedBeforeSend;
+    internal static Action<int,int,int,bool>? MixedBeforeInput, MixedAfterInput;
+    internal static void ClearMixedHooks() {
+        MixedBeforeTick = MixedAfterApply = null;
+        MixedBeforeApply = null; MixedBeforeSend = null;
+        MixedBeforeInput = MixedAfterInput = null;
+    }
+    internal static void StartupPreparedMixed(byte[] hash,string graphPath,Action loadMap) {
+        if (_isOpen || !Transport.IsOpen || hash.Length != 32) throw new InvalidOperationException("Mixed startup requires a new connected session");
+        try {
+            loadMap(); IOGraph.PrepareOutputIndex(); hash.CopyTo(_hash,0);
+            CheckAck("Mixed sync failed",Transport.SendSyncTo(_hash,graphPath,true));
+            if (Transport.BackendMode is not ("mixed-v4.1" or "mixed-v4.0" or "junction-generic")) throw new InvalidDataException("Backend did not report mixed AOT");
+            CheckAck("Mixed startup failed",Transport.SendStartup());
+            StartRuntime();
+        } catch { try { Shutdown(); } catch {} throw; }
+    }
+
+    public static void Startup(Action? exportsReady = null)
     {
         if (_isOpen) return;
 
@@ -73,6 +96,7 @@ public static class Runtime
         {
             Access.Instance.Status("Updating files...");
             UpdateFile();
+            exportsReady?.Invoke();
 
             Access.Instance.Status("Waiting for backend open...");
             Transport.Open();
@@ -83,6 +107,16 @@ public static class Runtime
             Access.Instance.Status("Waiting for backend startup...");
             CheckAck("Backend startup failed", Transport.SendStartup());
 
+            StartRuntime();
+        }
+        catch
+        { try { Shutdown(); } catch { } throw; }
+        
+        Access.Instance.Notify($"Frontend started in {sw.Elapsed.TotalSeconds:F2}s");
+    }
+
+    private static void StartRuntime()
+    {
             _isOpen = true;
             _isRun = true;
 
@@ -97,17 +131,13 @@ public static class Runtime
 
             Access.Instance.Reset();
             IOFrame.Clean();
-        }
-        catch
-        { try { Shutdown(); } catch { } throw; }
-        
-        Access.Instance.Notify($"Frontend started in {sw.Elapsed.TotalSeconds:F2}s");
     }
 
     public static void Shutdown()
     {
         _isOpen = false;
         _isRun = false;
+        ClearMixedHooks();
         FrontendDiagnostics.CancelBenchmark("world shutdown");
 
         _time = 0;
@@ -142,6 +172,7 @@ public static class Runtime
 
         try
         {
+            MixedBeforeTick?.Invoke();
             var (ack, outputs) = Transport.CompleteFrame();
             var backend = Math.Max(0, Transport.LatencyTime);
             CheckAck("Backend frame failed", ack);
@@ -151,6 +182,7 @@ public static class Runtime
 
             if (_isRun)
             {
+                MixedBeforeApply?.Invoke(outputs);
                 bool measure = FrontendDiagnostics.ProfileEnabled;
                 long start = measure ? Stopwatch.GetTimestamp() : 0;
                 long received = 0;
@@ -170,6 +202,7 @@ public static class Runtime
                 else if (CompiledFrontend) ApplyCompiledRuns(outputs);
                 else if (FastFrontend) ApplyOutputRuns(outputs);
                 else foreach (var output in UnPackRLE(outputs)) HitOutput(output);
+                MixedAfterApply?.Invoke();
                 long appliedAt = measure ? Stopwatch.GetTimestamp() : 0;
                 FrontendDiagnostics.Capture("apply", _time, Transport.LastCompletedFrameId,
                     outputs.Count, received, _diagApplied - before, _diagMissing - missingBefore);
@@ -180,6 +213,7 @@ public static class Runtime
                 var packed = PackRLE(inputIds);
                 int sentInputCount = inputIds.Count;
                 long packedAt = measure ? Stopwatch.GetTimestamp() : 0;
+                MixedBeforeSend?.Invoke(inputIds);
                 Transport.SendFrameAsync(true, _time, packed);
                 long sentAt = measure ? Stopwatch.GetTimestamp() : 0;
                 FrontendDiagnostics.Capture("send", _time, Transport.LastSentFrameId,
@@ -234,7 +268,9 @@ public static class Runtime
 
         if (IOGraph.Inputs.TryGetValue((x, y), out var input))
         {
+            MixedBeforeInput?.Invoke(input.portId,x,y,hitPoint);
             if (hitPoint) Access.Instance.Execute(input.type, input.portId, x, y);
+            MixedAfterInput?.Invoke(input.portId,x,y,hitPoint);
             IOFrame.WriteInput(input.portId);
             _diagMapped++;
             FrontendDiagnostics.Capture("input", _time, 0, input.portId, 1, x, y);
@@ -393,6 +429,7 @@ public static class Runtime
 
     public static void SyncTo()
     {
+        if (MixedBeforeTick != null) throw new InvalidOperationException("JunctionGate session: close and reload the world for this operation.");
         FrontendDiagnostics.CancelBenchmark("SyncTo");
         if (!_isOpen) throw new Exception("Frontend not open.");
 
@@ -424,6 +461,7 @@ public static class Runtime
 
     public static void SyncFrom()
     {
+        if (MixedBeforeTick != null) throw new InvalidOperationException("JunctionGate session: close and reload the world for this operation.");
         FrontendDiagnostics.CancelBenchmark("SyncFrom");
         if (!_isOpen) throw new Exception("Frontend not open.");
 
@@ -454,6 +492,7 @@ public static class Runtime
 
     public static void Reset()
     {
+        if (MixedBeforeTick != null) throw new InvalidOperationException("JunctionGate session: close and reload the world for this operation.");
         FrontendDiagnostics.CancelBenchmark("Reset");
         if (!_isOpen) throw new Exception("Frontend not open.");
 

@@ -1,0 +1,4 @@
+workload,fixed_ns,dynamic_ns,rounds
+2640 sequential single target,2.755,3.056,7
+2640 random fanout 4,5.368,6.178,7
+100000 random fanout 4,23.110,27.841,7

@@ -28,13 +28,15 @@ public static partial class IOFile
         }
     }
 
-    public static void Load()
+    public static void Load() => LoadFrom(PathName);
+
+    internal static void LoadFrom(string path)
     {
         try
         {
             IOGraph.Clean();
 
-            using var fs = new FileStream(PathName, FileMode.Open);
+            using var fs = new FileStream(path, FileMode.Open);
             using var r = new BinaryReader(fs);
 
             IOGraph.SetHash(HeaderFile.Read(r));
@@ -43,7 +45,7 @@ public static partial class IOFile
         catch (Exception e)
         {
             IOGraph.Clean();
-            throw new Exception($"Failed to load {PathName}: {e.Message}", e);
+            throw new Exception($"Failed to load {path}: {e.Message}", e);
         }
     }
 }

@@ -55,7 +55,7 @@ pub fn serve(
         // Only request tags have acknowledgment partners; reject malformed tags
         // before ackTagOf can overflow or acknowledge an acknowledgment.
         switch (msg.tag) {
-            .startup, .sync_to, .sync_from, .reset, .frame, .shutdown, .frame_compact => {},
+            .startup, .sync_to, .sync_from, .reset, .frame, .shutdown, .frame_compact, .mixed_digest, .sync_junctions => {},
             else => return error.BadTag,
         }
         if (last_request_id.* != 0 and msg.id != last_request_id.* + 1) {

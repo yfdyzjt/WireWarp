@@ -1,6 +1,6 @@
 # Copyright and license notice
 
-WireWarp and macha originate from **yfdyzjt/WireWarp**. Original author: yfdyzjt; original author metadata is retained. Copyright remains with the respective copyright holders. This fork contains modifications documented in CHANGELOG.md, including the V4.2 changes dated 2026-11-27.
+WireWarp and macha originate from **yfdyzjt/WireWarp**. Original author: yfdyzjt; original author remains credited alongside contributor RussDev7. Copyright remains with the respective copyright holders. This fork contains modifications documented in CHANGELOG.md, including V4.2 (2026-11-27) and V4.3.0 (2026-11-28).
 
 SPDX-License-Identifier: GPL-3.0-only
 

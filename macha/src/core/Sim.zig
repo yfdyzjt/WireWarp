@@ -340,6 +340,20 @@ fn eventImpl(self: *Sim, port: i32, comptime timed: bool, stages: ?*StageProfile
 }
 
 fn runWaves(self: *Sim, port: i32, comptime use_regions: bool, comptime profile: bool, comptime lazy: bool, comptime compact: bool, comptime direct: bool, comptime fast_wires: bool, comptime packed_eval: bool, comptime continuation: bool, comptime timed: bool, stages: ?*StageProfile) std.mem.Allocator.Error![]const i32 {
+    return self.runWavesImpl(port, use_regions, profile, lazy, compact, direct, fast_wires, packed_eval, continuation, timed, stages, {});
+}
+
+// Experimental sidecar only. Mixed graphs cannot enter the fused/static AOT paths.
+// The caller owns reset and must discard a session after any failed event.
+pub fn eventDynamic(self: *Sim, port: i32, dynamic: *@import("DynamicProgram.zig").State) (error{BadDynamicSession} || std.mem.Allocator.Error)![]const i32 {
+    if (dynamic.graph != self.g or self.aot_enabled or self.regions_enabled or self.packed_enabled or self.continuation_enabled or port < 0 or @as(usize, @intCast(port)) >= self.g.input_ports.len) return error.BadDynamicSession;
+    self.events += 1;
+    self.clearEvent();
+    std.debug.assert(self.dirty.len == 0);
+    return self.runWavesImpl(port, false, false, false, false, false, false, false, false, false, null, dynamic);
+}
+
+fn runWavesImpl(self: *Sim, port: i32, comptime use_regions: bool, comptime profile: bool, comptime lazy: bool, comptime compact: bool, comptime direct: bool, comptime fast_wires: bool, comptime packed_eval: bool, comptime continuation: bool, comptime timed: bool, stages: ?*StageProfile, dynamic: anytype) std.mem.Allocator.Error![]const i32 {
     if (port >= 0 and port < @as(i32, @intCast(self.g.input_ports.len))) {
         self.target_groups.appendAssumeCapacity(self.g.input_ports[@intCast(port)].wires);
     }
@@ -355,24 +369,10 @@ fn runWaves(self: *Sim, port: i32, comptime use_regions: bool, comptime profile:
                     continue;
                 }
                 if (!Aot.fused and self.aot_enabled and try Aot.trip(self, w)) continue;
-                for (self.g.wires[w].targets) |t| {
-                    switch (t) {
-                        .lamp => |li| {
-                            const cell = &self.g.lamps[li];
-                            cell.on = !cell.on;
-                            self.dirty.push(cell.gate);
-                        },
-                        .lamp_on_fault => |li| {
-                            const cell = &self.g.lamps[li];
-                            cell.on = !cell.on;
-                        },
-                        .fault_gate => |gi| {
-                            if (self.g.gates[gi].class == .fault_n) self.fault_hits[gi] += 1;
-                            self.dirty.push(gi);
-                        },
-                        .output_port => |p| try self.out.append(self.alloc, p),
-                    }
+                if (comptime @TypeOf(dynamic) != void) {
+                    if (try dynamic.trip(self, w)) continue;
                 }
+                for (self.g.wires[w].targets) |t| try self.tripTarget(t);
             }
         }
         self.target_groups.clearRetainingCapacity();
@@ -431,6 +431,26 @@ fn runWaves(self: *Sim, port: i32, comptime use_regions: bool, comptime profile:
         stages.?.finish();
     }
     return self.out.items;
+}
+
+// Shared ordered target execution; inlined for the original generic loop.
+pub inline fn tripTarget(self: *Sim, t: Graph.Target) std.mem.Allocator.Error!void {
+    switch (t) {
+        .lamp => |li| {
+            const cell = &self.g.lamps[li];
+            cell.on = !cell.on;
+            self.dirty.push(cell.gate);
+        },
+        .lamp_on_fault => |li| {
+            const cell = &self.g.lamps[li];
+            cell.on = !cell.on;
+        },
+        .fault_gate => |gi| {
+            if (self.g.gates[gi].class == .fault_n) self.fault_hits[gi] += 1;
+            self.dirty.push(gi);
+        },
+        .output_port => |p| try self.out.append(self.alloc, p),
+    }
 }
 
 inline fn tripContinuation(self: *Sim, w: usize, comptime profile: bool, comptime compact: bool) std.mem.Allocator.Error!void {

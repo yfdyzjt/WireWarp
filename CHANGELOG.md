@@ -1,3 +1,12 @@
+# V4.3.0 — Targeted JunctionGate update (2026-11-28)
+
+- Restarted from the exact V4.2 final source. Detect only wired tile 42 directly above wired tile 424; ordinary fixed junctions do not enter dynamic discovery.
+- Optional backend-owned state in the existing `serve` session; one Setup, executable, named pipe and normal frame runtime.
+- Reused validated four-color tapes, ordered control fanout, inactive exit handling, graph-binding and physical write guards.
+- Preserved ordinary AOT, compact16/RLE, fast frontend, native/default campfires and optional legacy campfires.
+- Reused historical performance CSV/SVG data with original benchmark scope. No new speed claim.
+- Added focused validation and Unicode-safe launcher tests. Native regression, mixed/module-only integration, live mixed connection and user-confirmed physical behavior passed. Ordinary RGB benchmarks: 53.076/30.880 draw Hz, 261,414,784 applied, zero missing. Final promotion changed version labels; the pre-publication QoL addition extends active-world selection to ordinary worlds and retains manual fallback. Final QoL startup passed in both ordinary and module worlds, with matching hashes and clean close. Consolidated obsolete validation wrappers into the stable Validate.cmd and ValidateV43.cmd entry points; retained underlying test coverage. Publication requires integrated checkout smoke and maintainer review.
+
 # Changelog
 
 ## V4.2 (mod 0.1.11; 2026-11-27)

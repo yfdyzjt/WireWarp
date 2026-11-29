@@ -24,6 +24,15 @@ public static class Transport
     public static double LastFrameDecodeMs { get; private set; }
 
     private static NamedPipeServerStream? _pipe;
+    private static bool _mixedConnection;
+    internal static byte[] MixedDigest()
+    {
+        if (!_mixedConnection || _pendingFrame != null) throw new InvalidOperationException("Mixed digest requires a completed frame boundary");
+        var (ack,payload) = UnpackAck(Request(Tag.MixedDigest, []));
+        if (ack.status != 0 || payload.Length != 32) throw new InvalidDataException("Invalid mixed digest response");
+        return payload;
+    }
+
     private static Task<(Tag tag, long messageId, ReadOnlyMemory<byte> body)>? _pendingFrame;
     // Per-connection storage: a disconnected reader cannot write into a new connection's buffers.
     private sealed class ReceiveStorage
@@ -52,14 +61,16 @@ public static class Transport
     public static bool IsOpen => _pipe?.IsConnected ?? false;
     public static double LatencyTime => Stopwatch.GetElapsedTime(_sendTime, _ackTime).TotalMilliseconds;
 
-    public static void Open()
+    public static void Open() => Open(PipeName);
+
+    internal static void Open(string name)
     {
         Close();
 
         try
         {
             _pipe = new NamedPipeServerStream(
-                PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
             _pipe.WaitForConnection();
         }
         catch (Exception e)
@@ -80,6 +91,7 @@ public static class Transport
         LastCompletedFrameId = LastSentFrameId = 0;
         LastFrameBodyLatency = LastFrameDecodeMs = 0;
 
+        _mixedConnection = false;
         _pendingFrame = null;
         _pendingCompiled = false;
         _pendingTag = Tag.Frame;
@@ -104,7 +116,7 @@ public static class Transport
         catch (Exception e) { throw new Exception($"Backend startup failed: {e.Message}", e); }
     }         
 
-    public static (int status, string message) SendSyncTo(byte[] hash, string path)
+    public static (int status, string message) SendSyncTo(byte[] hash, string path, bool junctions = false)
     {
         try
         {
@@ -113,11 +125,13 @@ public static class Transport
             w.Write(hash);
             w.Write(path);
             BackendMode = "unknown (not reported)";
-            var (ack, payload) = UnpackAck(Request(Tag.SyncTo, ms.ToArray()));
+            _mixedConnection = junctions;
+            var (ack, payload) = UnpackAck(Request(junctions ? Tag.SyncJunctions : Tag.SyncTo, ms.ToArray()));
             if (ack.status == 0)
             {
                 string tag = System.Text.Encoding.ASCII.GetString(payload);
                 BackendMode = tag switch {
+                    "WW43:mixed-v4.1" => "mixed-v4.1", "WW43:mixed-v4.0" => "mixed-v4.0", "WW43:junction-generic" => "junction-generic",
                     "WW40:v4.1" => "v4.1", "WW40:v4.0" => "v4.0", "WW40:v3.5" => "v3.5", "WW40:v3.3" => "v3.3",
                     "WW40:v3.2" => "v3.2", "WW40:v3.1" => "v3.1", "WW40:v3" => "v3",
                     "WW40:aot" => "aot", "WW40:generic" => "generic", _ => "unknown (not reported)"
@@ -233,11 +247,19 @@ public static class Transport
             throw new Exception($"Backend frame failed: {ack.status} {ack.message}");
 
         WriteMessage(tag, body);
-        var (respTag, id, respBody) = ReadMessageAsync(_pipe!, null).GetAwaiter().GetResult();
+        var read = ReadMessageAsync(_pipe!, null);
+        var (respTag, id, respBody) = AwaitResponse(read);
 
         CheckResponse(tag, respTag, id);
 
         return WholeArray(respBody);
+    }
+
+    private static (Tag tag,long messageId,ReadOnlyMemory<byte> body) AwaitResponse(Task<(Tag tag,long messageId,ReadOnlyMemory<byte> body)> task)
+    {
+        if (!_mixedConnection) return task.GetAwaiter().GetResult();
+        try { return task.WaitAsync(TimeSpan.FromSeconds(30)).GetAwaiter().GetResult(); }
+        catch { Close(); throw; }
     }
 
     private static bool TakeFrameAck(out (int status, string message) ack, out ReadOnlyMemory<byte> payload)
@@ -248,7 +270,7 @@ public static class Transport
         var task = _pendingFrame;
         _pendingFrame = null;
 
-        var (respTag, id, respBody) = task.GetAwaiter().GetResult();
+        var (respTag, id, respBody) = AwaitResponse(task);
 
         CheckResponse(_pendingTag, respTag, id);
 
@@ -398,5 +420,7 @@ public static class Transport
         Frame = 9, FrameAck = 10,
         Shutdown = 11, ShutdownAck = 12,
         FrameCompact = 13, FrameCompactAck = 14,
+        MixedDigest = 27, MixedDigestAck = 28,
+        SyncJunctions = 29, SyncJunctionsAck = 30,
     }
 }

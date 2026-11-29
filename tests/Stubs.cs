@@ -75,7 +75,7 @@ namespace WireWarp.Frontend.Shared
         public static (int,string) SendStartup() => (0,"");
         public static (int,string) SendShutdown() => (0,"");
         public static (int,string) SendReset() => (0,"");
-        public static (int,string) SendSyncTo(byte[] h,string p) => (0,"");
+        public static (int,string) SendSyncTo(byte[] h,string p,bool junctions=false) => (0,"");
         public static ((int status,string message) ack,(byte[] hash,string path) payload) SendSyncFrom() => ((0,""),(new byte[32],""));
         public static ((int status,string message) ack,IReadOnlyList<(int portId,int count)> payload) CompleteFrame() => ((0,""),Next);
         public static void SendFrameAsync(bool run,long tick,IReadOnlyList<(int portId,int count)> inputs) {}

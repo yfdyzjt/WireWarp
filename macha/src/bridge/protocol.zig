@@ -39,6 +39,10 @@ pub const Tag = enum(u16) {
 
     frame_compact = 13,
     frame_compact_ack = 14,
+    mixed_digest = 27,
+    mixed_digest_ack = 28,
+    sync_junctions = 29,
+    sync_junctions_ack = 30,
 
     _,
 };

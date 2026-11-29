@@ -9,6 +9,10 @@ pub const protocol = @import("bridge/protocol.zig");
 pub const server = @import("bridge/server.zig");
 pub const Session = @import("bridge/Session.zig");
 
+pub const DynamicProgram = @import("core/DynamicProgram.zig");
+pub const DynamicBatch = @import("core/DynamicBatch.zig");
+pub const DynamicBound = @import("core/DynamicBound.zig");
+pub const DynamicIsolation = @import("core/DynamicIsolation.zig");
 test {
     _ = util;
     _ = files;

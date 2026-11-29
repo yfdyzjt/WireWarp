@@ -8,7 +8,7 @@ internal sealed class WireWarpCommand : ModCommand
 {
     public override CommandType Type => CommandType.World;
     public override string Command => "ww";
-    public override string Usage => "/ww <startup|shutdown|run|stop|syncto|syncfrom|reset|report|status|trace|inspect|pulse|campfire|frontend|profile|capture|benchmark>";
+    public override string Usage => "/ww <startup|shutdown|run|stop|syncto|syncfrom|reset|report|status|check|trace|inspect|pulse|campfire|frontend|profile|capture|benchmark>";
     public override string Description => "WireWarp control commands";
 
     public override void Action(CommandCaller caller, string input, string[] args)
@@ -21,10 +21,14 @@ internal sealed class WireWarpCommand : ModCommand
 
         try
         {
+            if (JunctionGateStartup.Targeted && args[0] is ("startup" or "reset" or "syncto" or "syncfrom" or "stop" or "run")) { caller.Reply("Close and reload the world for this operation in a JunctionGate session."); return; }
             switch (args[0])
             {
+                case "check":
+                    caller.Reply(JunctionGateStartup.Targeted ? JunctionGateStartup.Check() : "No JunctionGate state to verify in this world.");
+                    break;
                 case "status":
-                    string status = Runtime.DiagnosticStatus() + " " + CampfireMode.Status + " " + Runtime.FrontendStatus;
+                    string status = (JunctionGateStartup.Targeted ? JunctionGateStartup.Status : Runtime.DiagnosticStatus() + " " + Runtime.FrontendStatus) + " " + CampfireMode.Status;
                     caller.Reply(status);
                     Runtime.DiagnosticSink?.Invoke(status);
                     break;
@@ -111,12 +115,12 @@ internal sealed class WireWarpCommand : ModCommand
                     if (args[0] == "pulse") caller.Reply(Runtime.HitInput(x,y) ? "Queued mapped input" : "Input not queued");
                     break;
                 case "startup":
-                    Runtime.Startup();
+                    JunctionGateStartup.StartOrdinary();
                     caller.Reply("WireWarp started");
                     break;
 
                 case "shutdown":
-                    Runtime.Shutdown();
+                    if(JunctionGateStartup.Targeted) JunctionGateStartup.Fail("user shutdown"); else JunctionGateStartup.StopOrdinary();
                     caller.Reply("WireWarp shutdown");
                     break;
 
@@ -157,6 +161,7 @@ internal sealed class WireWarpCommand : ModCommand
         }
         catch (Exception e)
         {
+            JunctionGateStartup.OrdinaryFault();
             caller.Reply($"WireWarp command failed: {e.Message}");
             ModContent.GetInstance<WireWarp>().Logger.Error($"WireWarp command failed: {e}");
         }

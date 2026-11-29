@@ -25,3 +25,8 @@ WireWarp-Benchmarks/
 *.wwcap
 *.twld.bak
 *.wld.bak
+
+*.wwdp
+*.wwstatic
+*.wwdj
+*.wwnomixed

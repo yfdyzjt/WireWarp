@@ -1,3 +1,33 @@
+# Validation — V4.3.0 targeted release
+
+The tested execution source is Targeted RC1 Fix 1. Final promotion changes version labels and includes a startup-only QoL update; the tester subsequently confirmed both final QoL startup connections and clean closure. The earlier gameplay benchmarks apply to the unchanged execution code. Execution hot paths, device, IPC and AOT code are frozen. Evidence below is from user-provided Windows console logs, benchmark summary exports and direct user confirmation of gameplay, not author-side native execution.
+
+## Automated acceptance (2026-11-28)
+
+- Initial ValidateV43: ordinary setup 6/6, junction setup 7/7, composition 11/11, world reader 4/4, scheduler 11/11 in each of ReleaseSafe and ReleaseFast, standard Zig 39 passed / 5 skipped, ordinary native build, seven real named-pipe smoke cases, frontend, transport and device parity passed. Integration compilation stopped at two obsolete DynamicBackendClient references.
+- Fix 1 removed the unused experimental methods only. The historical continuation wrapper then passed the remaining two integration cases; it did not rerun the earlier regressions. Both runs together constitute the planned acceptance. No separate experimental server was restored.
+- Signed physical write footprints, collision/bounds rejection, unsupported outputs, more than 65,536 fixed junctions not being module seeds, malformed exact pair rejection: passed.
+- Mixed saved geometry: 12 modules, 17 dynamic input ports, 81 static input ports, 68 dynamic and 2 static events, 84 dynamic and 16 static outputs, 100 received and applied, zero missing, matching digest and compiled/loaded graph hashes, mixed-v4.1, clean close.
+- Module-only: same 12 modules and 17 dynamic inputs, 68 dynamic events, 84 outputs, zero missing, matching digest and compiled/loaded graph hashes, junction-generic, clean close. Both use the actual C# Runtime, native Zig backend and named pipe on stub tiles; not independent vanilla gameplay replay.
+
+## Live acceptance
+
+- Unmarked JunctionGates: normal Setup, 98 inputs, 224 outputs, mixed-v4.1, matching compiled/loaded graph hashes and clean backend close. User explicitly confirmed all six JunctionGate circuits and ordinary RGB pixel drivers behaved correctly. No independent final targeted live counter or digest screenshot was supplied; do not transfer automated counts to this session. Earlier RC3 live counters are historical.
+- Ordinary RGB: same Setup workflow, V4.1 actual mode, fast frontend, legacy campfire, compact16, same reported graph fingerprint across both 30-second nominal workloads; 261,414,784 received/applied, zero missing. Draw rates 53.075865 and 30.879557 Hz versus historical RC2 53.015671 and 30.701435 Hz (+0.11% and +0.58%). No material regression detected; separate sessions, not a controlled speedup. Separate compiled/loaded console hashes and ordinary-session shutdown were not supplied for these two runs.
+- The tested saved mixed world has no conventional gates or timers. Historical headless mixed gate/RNG parity is not live validation of gate-to-dynamic interactions. Full driven dynamic RGB matrix, unrestricted transmutation, arbitrary dynamic topology and multiplayer remain outside demonstrated support.
+
+## Pre-publication automatic selection QoL
+
+The same process-bound ticket now covers ordinary worlds. Publication waits until exports are ready; per-load generation checks reject a changed or reopened world before launch. The focused Python launcher suites passed 22 tests locally (16 active-world and 6 ordinary setup), including Unicode, missing exports, duplicate sessions, stale generation, module selection, reuse and manual fallback. No Windows native compilation or live execution of this startup update was performed by the author. The tester subsequently supplied successful Windows Setup logs for both local backup worlds: ordinary RGB automatically selected the world and entered v4.1 (17 inputs, 131,748 wires, 283 profiled mask candidates); JunctionGates automatically selected the world and entered mixed-v4.1 (98 inputs, 224 outputs). Both reported matching compiled/loaded graph hashes and clean shutdown, without a selection menu. These are startup results, not new gameplay benchmarks. Connected-state refusal to relaunch was not separately demonstrated in the supplied live logs.
+
+## Public validation entry points
+
+`Validate.cmd` now directly contains the ordinary regression suite, including the active-world launcher tests. `ValidateV43.cmd` remains the full module integration suite in a temporary tree. Both accept `/nopause`; the release-candidate wrappers and temporary continuation wrapper are retired. All underlying test projects and Python tests are retained. This housekeeping update does not change runtime, routing, AOT, or transport code.
+
+## Publication gate
+
+The planned engineering acceptance is complete within the documented scope. The final QoL package startup smoke passed; a short build/install smoke from the actual merged or integrated GitHub checkout remains a maintainer integration check. Review license/provenance and obtain maintainer approval before tagging/publishing. No need to repeat historical benchmark or topology experiments unless the execution code changes. Raw evidence remains private.
+
 # Validation — V4.2
 
 V4.1 native and live validation is historical evidence. V4.1 had 39 native Zig passes, five skipped Unix-specific tests on Windows, 44 Python unit tests and exact reference-simulator parity across the synthetic and RGB traces. Both V4.0 and V4.1 live connections reported matching compiled/loaded graph digests and intended modes. The eight comparison runs applied 804,688,744 activations with zero missing mappings; count equality does not prove vanilla equivalence.

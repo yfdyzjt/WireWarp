@@ -6,6 +6,7 @@ const compiler = @import("../core/compiler.zig");
 const Sim = @import("../core/Sim.zig");
 const protocol = @import("protocol.zig");
 const Session = @This();
+const JunctionSession = @import("JunctionSession.zig");
 
 const hash_size = util.HASH_SIZE;
 
@@ -34,6 +35,7 @@ loaded: ?struct {
     warned_ports: std.AutoHashMapUnmanaged(i32, void),
 } = null,
 
+junction: ?*JunctionSession = null,
 frame_out: std.ArrayList(u8), // RLE-packed Frame acknowledgment payload
 out_buf: std.ArrayList(i32), // per-frame raw output port ids
 pairs_buf: std.ArrayList(u64), // (port, count) run pairs while packing
@@ -201,6 +203,15 @@ fn frameWithEncoding(self: *Session, body: []const u8, compact: bool) Error![]co
 }
 
 pub fn dispatch(self: *Session, io: std.Io, t: protocol.Tag, body: []const u8) Ack {
+    // One normal server and one Session. Only an explicit junction sync tag
+    // enables the optional program; a stale sidecar cannot affect static worlds.
+    if (t == .sync_junctions or self.junction != null) {
+        const payload = self.dispatchJunction(io,t,body) catch |e| {
+            if (self.junction) |j| j.poisoned = true;
+            return .{ .status = 1, .message = messageOf(e), .payload = &.{} };
+        };
+        return .{ .status = 0, .message = "", .payload = payload };
+    }
     var payload: []const u8 = &.{};
     var err: ?anyerror = null;
     switch (t) {
@@ -226,7 +237,28 @@ pub fn dispatch(self: *Session, io: std.Io, t: protocol.Tag, body: []const u8) A
     return .{ .status = 0, .message = "", .payload = payload };
 }
 
+fn dispatchJunction(self: *Session, io: std.Io, t: protocol.Tag, body: []const u8) ![]const u8 {
+    if (t == .sync_junctions) {
+        if (self.loaded != null or self.junction != null) return error.BadSyncBody;
+        var r = util.Reader.init(body);
+        var hash: [hash_size]u8 = undefined;
+        @memcpy(hash[0..], try r.readBytes(hash_size));
+        const path = try r.readString();
+        if (r.remaining() != 0) return error.BadSyncBody;
+        self.junction = try JunctionSession.open(io,self.alloc,hash,path);
+        return self.junction.?.mode;
+    }
+    const j = self.junction orelse return error.NotSynced;
+    if (t == .shutdown) {
+        if (body.len != 0) return error.BadFrameBody;
+        self.shutdown();
+        return &.{};
+    }
+    return j.dispatch(t,body);
+}
+
 pub fn shutdown(self: *Session) void {
+    if (self.junction) |j| { j.close(); self.junction = null; }
     self.releaseLoaded();
 }
 
@@ -290,7 +322,7 @@ fn parseFrameBody(a: std.mem.Allocator, body: []const u8) Error!struct {
 /// Negative i32 prefix is ~record_count, followed by u16 singleton IDs.
 /// Refuse adjacent duplicates (preserve RLE boundaries), signed/large IDs, or oversized payloads.
 /// The compact request can always return ordinary nonnegative-count RLE instead.
-fn packOutputsCompact(a: std.mem.Allocator, out: *std.ArrayList(u8), outputs: []const i32) std.mem.Allocator.Error!bool {
+pub fn packOutputsCompact(a: std.mem.Allocator, out: *std.ArrayList(u8), outputs: []const i32) std.mem.Allocator.Error!bool {
     if (outputs.len > (protocol.max_body_len - 9) / 2) return false;
     var prev: i32 = -1;
     for (outputs) |port| {
@@ -310,7 +342,7 @@ fn packOutputsCompact(a: std.mem.Allocator, out: *std.ArrayList(u8), outputs: []
 }
 
 /// `pairs` packs port in the low 32 bits and count in the high 32 bits.
-fn packOutputsRle(a: std.mem.Allocator, out: *std.ArrayList(u8), pairs: *std.ArrayList(u64), outputs: []const i32) std.mem.Allocator.Error!void {
+pub fn packOutputsRle(a: std.mem.Allocator, out: *std.ArrayList(u8), pairs: *std.ArrayList(u64), outputs: []const i32) std.mem.Allocator.Error!void {
     pairs.clearRetainingCapacity();
     for (outputs) |port| {
         if (pairs.items.len > 0) {

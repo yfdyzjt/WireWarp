@@ -111,4 +111,13 @@ pub fn build(b: *std.Build) void {
     if (b.args) |args| run_aot_bench.addArgs(args);
     const aot_bench_step = b.step("aot-bench", "Compare generic and graph-specialized simulation");
     aot_bench_step.dependOn(&run_aot_bench.step);
+    const dynamic_bench_module = b.createModule(.{
+        .root_source_file = b.path("tests/dynamic_bench.zig"), .target = target, .optimize = optimize,
+        .imports = &.{.{ .name = "macha", .module = mod }},
+    });
+    const dynamic_bench_exe = b.addExecutable(.{ .name = "dynamic-bench", .root_module = dynamic_bench_module });
+    const run_dynamic_bench = b.addRunArtifact(dynamic_bench_exe);
+    if (b.args) |args| run_dynamic_bench.addArgs(args);
+    b.step("dynamic-bench", "Compare graph-bound dynamic and isolated AOT modes").dependOn(&run_dynamic_bench.step);
+
 }

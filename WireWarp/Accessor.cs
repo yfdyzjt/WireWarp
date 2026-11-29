@@ -67,15 +67,21 @@ internal sealed class Accessor : Access
 
     public override void Execute(InputID type, int portId, int i, int j) => 
         RuntimeInput.Execute(type, portId, i, j);
-    public override void Execute(OutputID type, int portId, int i, int j) => 
-        RuntimeOutput.Execute(type, portId, i, j);
+    public override void Execute(OutputID type, int portId, int i, int j) {
+        if (LiveMixedWorld.Current is {} mixed) mixed.Wrap(type,RuntimeOutput.ResolveHandler(type))(portId,i,j);
+        else RuntimeOutput.Execute(type,portId,i,j);
+    }
 
-    public override Action<int, int, int>? ResolveOutputHandler(OutputID type) => RuntimeOutput.ResolveHandler(type);
+    public override Action<int, int, int>? ResolveOutputHandler(OutputID type) => LiveMixedWorld.Current is {} mixed ? mixed.Wrap(type,RuntimeOutput.ResolveHandler(type)) : RuntimeOutput.ResolveHandler(type);
 
-    public override Action<int, int, int>? ResolveDeviceHandler(OutputID type) => FastDeviceOutput.Resolve(type);
+    public override Action<int, int, int>? ResolveDeviceHandler(OutputID type) => LiveMixedWorld.Current is {} mixed ? mixed.Wrap(type,FastDeviceOutput.Resolve(type)) : FastDeviceOutput.Resolve(type);
 
-    public override void ExecuteOutputRun(OutputID type, int portId, int i, int j, int count, ref long applied) =>
-        RuntimeOutput.ExecuteRun(type, portId, i, j, count, ref applied);
+    public override void ExecuteOutputRun(OutputID type, int portId, int i, int j, int count, ref long applied) {
+        if (LiveMixedWorld.Current is {} mixed) {
+            var handler=mixed.Wrap(type,RuntimeOutput.ResolveHandler(type));
+            for(int k=0;k<count&&Runtime.IsOpen&&Runtime.IsRun;k++){handler(portId,i,j);applied++;}
+        } else RuntimeOutput.ExecuteRun(type,portId,i,j,count,ref applied);
+    }
 
     public override void Tick() => RuntimeGeneral.Tick();
     public override void Reset() => RuntimeGeneral.Reset();
