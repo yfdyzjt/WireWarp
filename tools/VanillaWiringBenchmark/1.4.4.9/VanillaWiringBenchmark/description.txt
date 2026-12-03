@@ -1,0 +1,1 @@
+One-off stable Terraria 1.4.4.9 benchmark. Native switch timing and output-state observation for comparing native wiring with original WireWarp. No campfire override. Use /vb help.

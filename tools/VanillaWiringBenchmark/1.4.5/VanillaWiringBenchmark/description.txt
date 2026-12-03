@@ -1,0 +1,1 @@
+Measures native wiring and observed output completion in local single-player backups. Optional legacy campfire mode for native tests. Supports output comparison with WireWarp. Use /vb help.

@@ -1,0 +1,4 @@
+release,run,recorded_engine,game_assembly,input_call_ms,observed_output_ms,confirmed_ms,matching_samples,output_verified
+0.1.0,1,WireWarp 0.1.0,"tModLoader, Version=1.4.4.9, Culture=neutral, PublicKeyToken=null",3.456,174.3015,191.2345,3,true
+0.4.2,1,WireWarp 4.2.0,"tModLoader, Version=1.4.5.8, Culture=neutral, PublicKeyToken=null",7.7869,229.8312,241.4148,3,true
+0.4.2,2,WireWarp 4.2.0,"tModLoader, Version=1.4.5.8, Culture=neutral, PublicKeyToken=null",5.0602,66.4976,80.0672,3,true

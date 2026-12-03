@@ -1,0 +1,1 @@
+Standalone vanilla junction diagnostic probe with rectangular tile watching. Disable WireWarp while using this mod. Does not accelerate wiring or change tile frames.

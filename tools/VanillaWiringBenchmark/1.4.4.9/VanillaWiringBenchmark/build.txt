@@ -1,0 +1,4 @@
+displayName = Vanilla Wiring Benchmark
+author = RussDev7
+version = 0.2.0
+side = Both

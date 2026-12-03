@@ -1,0 +1,8 @@
+engine,kind,time_ms,status,method,campfire
+Vanilla 1.4.4.9,native,116937.3932,completed,synchronous Wiring.HitSwitch,native
+Vanilla 1.4.5.8,native,110009.9359,completed,synchronous Wiring.HitSwitch,legacy-1.4.4.9
+Vanilla 1.4.5.8,native,111965.1137,completed,synchronous Wiring.HitSwitch,legacy-1.4.4.9
+Vanilla 1.4.5.8,native,110259.2059,completed,synchronous Wiring.HitSwitch,legacy-1.4.4.9
+WireWarp 0.1.0,accelerated,174.3015,completed,observed matching display,native 1.4.4.9
+WireWarp 0.4.2,accelerated,229.8312,completed,observed matching display,unverified
+WireWarp 0.4.2,accelerated,66.4976,completed,observed matching display,unverified

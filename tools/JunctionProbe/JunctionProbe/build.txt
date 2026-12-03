@@ -1,0 +1,3 @@
+displayName = WireWarp Junction Probe (DJ2 Region)
+author = yfdyzjt, RussDev7
+version = 0.1.1
